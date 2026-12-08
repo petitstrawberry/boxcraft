@@ -10,7 +10,8 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-    scarlet-rust-toolchain.url = "github:petitstrawberry/scarlet-rust-nix";
+    # The Scarlet toolchain and its Cargo builder.
+    scarlet-rust-toolchain.url = "github:petitstrawberry/scarlet-rust-nix/4fc8f51c28700bcdf99d3e6a9df8efe7345ccef7";
     scarlet-sdk = {
       url = "github:petitstrawberry/scarlet-sdk";
       flake = false;
@@ -56,8 +57,38 @@
                 --set SCARLET_RUST_TOOLCHAIN ${rustToolchain}
             '';
           };
+          # Scarlet artifacts, for Scarlet images to compose:
+          #
+          #   scarlet-aarch64  bin/boxcraft
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./.cargo
+              ./Cargo.toml
+              ./Cargo.lock
+              ./LICENSE
+              ./boxcraft-core
+              ./boxcraft
+            ];
+          };
+          scarlet-aarch64 = scarlet-rust-toolchain.lib.buildRustPackage {
+            inherit pkgs src;
+            name = "boxcraft-scarlet-aarch64";
+            target = "aarch64-unknown-scarlet";
+            cargoHash = "sha256-Y59PTsJdzrpgjyl3QIHql+/8OhD6Adm1yjPx8FaXcIE=";
+            # The ring fork generates its C headers only in a Git checkout,
+            # which a vendored Git source no longer is.
+            vendorFixup = ''
+              for ring in $vendor/source-git-*/ring-*; do touch "$ring/.git"; done
+            '';
+            package = "boxcraft";
+            bins = [ "boxcraft" ];
+            postInstall = ''
+              install -Dm644 ${src}/LICENSE $out/share/licenses/boxcraft/LICENSE
+            '';
+          };
         in {
-          packages = { inherit cargo-scarlet cargo-scarlet-plugin-limine; default = cargo-scarlet; };
+          packages = { inherit cargo-scarlet cargo-scarlet-plugin-limine scarlet-aarch64; default = cargo-scarlet; };
           devShell = pkgs.mkShell {
             packages = [ rustToolchain cargo-scarlet cargo-scarlet-plugin-limine pkgs.git pkgs.pkg-config pkgs.curl ] ++ imageTools;
             shellHook = ''

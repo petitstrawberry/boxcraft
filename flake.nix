@@ -60,6 +60,7 @@
           # Scarlet artifacts, for Scarlet images to compose:
           #
           #   scarlet-aarch64  bin/boxcraft
+          #   scarlet-riscv64  bin/boxcraft
           src = pkgs.lib.fileset.toSource {
             root = ./.;
             fileset = pkgs.lib.fileset.unions [
@@ -71,10 +72,9 @@
               ./boxcraft
             ];
           };
-          scarlet-aarch64 = scarlet-rust-toolchain.lib.buildRustPackage {
-            inherit pkgs src;
-            name = "boxcraft-scarlet-aarch64";
-            target = "aarch64-unknown-scarlet";
+          scarlet = arch: target: scarlet-rust-toolchain.lib.buildRustPackage {
+            inherit pkgs src target;
+            name = "boxcraft-scarlet-${arch}";
             cargoHash = "sha256-Y59PTsJdzrpgjyl3QIHql+/8OhD6Adm1yjPx8FaXcIE=";
             # The ring fork generates its C headers only in a Git checkout,
             # which a vendored Git source no longer is.
@@ -87,8 +87,10 @@
               install -Dm644 ${src}/LICENSE $out/share/licenses/boxcraft/LICENSE
             '';
           };
+          scarlet-aarch64 = scarlet "aarch64" "aarch64-unknown-scarlet";
+          scarlet-riscv64 = scarlet "riscv64" "riscv64gc-unknown-scarlet";
         in {
-          packages = { inherit cargo-scarlet cargo-scarlet-plugin-limine scarlet-aarch64; default = cargo-scarlet; };
+          packages = { inherit cargo-scarlet cargo-scarlet-plugin-limine scarlet-aarch64 scarlet-riscv64; default = cargo-scarlet; };
           devShell = pkgs.mkShell {
             packages = [ rustToolchain cargo-scarlet cargo-scarlet-plugin-limine pkgs.git pkgs.pkg-config pkgs.curl ] ++ imageTools;
             shellHook = ''
